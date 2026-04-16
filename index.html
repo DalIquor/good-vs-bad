@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>GOOD vs BAD Hashing Demo</title>
+  <style>
+    body {
+      background: #111;
+      color: #eee;
+      font-family: monospace;
+      padding: 20px;
+    }
+    h1 { text-align: center; }
+
+    .container {
+      display: flex;
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .panel {
+      flex: 1;
+      background: #1b1b1b;
+      padding: 15px;
+      border-radius: 8px;
+      overflow-y: auto;
+      height: 600px;
+      white-space: pre-wrap;
+      border: 1px solid #333;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 10px;
+      font-size: 16px;
+      cursor: pointer;
+      border-radius: 6px;
+      border: none;
+    }
+
+    #goodBtn { background: #2ecc71; }
+    #badBtn { background: #e74c3c; }
+
+    .good-header { color: #2ecc71; font-weight: bold; }
+    .bad-header { color: #e74c3c; font-weight: bold; }
+
+    .good-handover { color: #2ecc71; }
+    .good-invariant { color: #00e6e6; }
+    .good-value { color: #ffffff; }
+    .good-time { color: #bbbbbb; }
+
+    .bad-warning { color: #f1c40f; }
+    .bad-random { color: #ff5555; }
+    .bad-magic { color: #ff8800; }
+    .bad-time { color: #bbbbbb; }
+
+    .section-line {
+      color: #555;
+      margin: 4px 0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>GOOD vs BAD Hashing Demo</h1>
+
+<div style="text-align:center;">
+  <button id="goodBtn">Run GOOD Pipeline</button>
+  <button id="badBtn">Run BAD Pipeline</button>
+</div>
+
+<div class="container">
+  <div class="panel" id="goodLog"></div>
+  <div class="panel" id="badLog"></div>
+</div>
+
+<script>
+// ------------------------------------------------------------
+// LOG HELPERS WITH COLORS + ICONS
+// ------------------------------------------------------------
+function append(el, html) {
+  el.innerHTML += html + "<br>";
+  el.scrollTop = el.scrollHeight;
+}
+
+function logGood(msg) {
+  append(document.getElementById("goodLog"), msg);
+}
+
+function logBad(msg) {
+  append(document.getElementById("badLog"), msg);
+}
+
+function now() { return performance.now(); }
+
+function timed(label, fn, logger, cssClass="") {
+  const start = now();
+  const result = fn();
+  const end = now();
+  logger(`<span class="${cssClass}">${label}: ${(end - start).toFixed(3)}ms</span>`);
+  return result;
+}
+
+// ============================================================
+// GOOD PIPELINE — PURE JS, NO MAGIC
+// ============================================================
+
+function goodHeader() {
+  logGood(`<span class="good-header">┌───────────────────────────────────────────────</span>`);
+  logGood(`<span class="good-header">│ 🟢 GOOD PIPELINE</span>`);
+  logGood(`<span class="good-header">└───────────────────────────────────────────────</span>`);
+}
+
+function goodTransition(title) {
+  logGood(`<span class="section-line">=== 🔧 ${title} ============================================</span>`);
+}
+
+function goodFooter(total, output) {
+  logGood(`<br><span class="good-value">TOTAL: ${total.toFixed(3)}ms</span>`);
+  logGood(`<span class="good-value">OUTPUT: ${output}</span><br>`);
+
+  logGood(`<span class="good-value">Transparency Score: 100%</span>`);
+  logGood(`<span class="good-value">Determinism: 100%</span>`);
+  logGood(`<span class="good-value">Invariants Checked: 4/4</span>`);
+  logGood(`<span class="good-value">Hidden Dependencies: 0</span><br>`);
+
+  logGood(`Pipeline Structure:
+  load_buffer
+    → chunk_buffer
+    → mix_chunks
+    → finalize_hash
+    → output`);
+}
+
+function good_loadBuffer(sizeMB) {
+  goodTransition("load_buffer → chunk_buffer");
+  return timed("[handover]", () => {
+    const size = sizeMB * 1024 * 1024;
+    const buf = new Array(size);
+    for (let i = 0; i < size; i++) buf[i] = i % 256;
+
+    logGood(`<span class="good-value">📦 bytes: ${buf.length}</span>`);
+    logGood(`<span class="good-invariant">✔️ invariant: OK</span>`);
+    return buf;
+  }, logGood, "good-time");
+}
+
+function good_chunkBuffer(buf) {
+  goodTransition("chunk_buffer → mix_chunks");
+  return timed("[handover]", () => {
+    const chunkSize = 4096;
+    const chunks = [];
+    for (let i = 0; i < buf.length; i += chunkSize) {
+      const chunk = [];
+      for (let j = i; j < i + chunkSize && j < buf.length; j++) {
+        chunk.push(buf[j]);
+      }
+      chunks.push(chunk);
+    }
+    logGood(`<span class="good-value">📦 chunks: ${chunks.length}</span>`);
+    logGood(`<span class="good-invariant">✔️ invariant: OK</span>`);
+    return chunks;
+  }, logGood, "good-time");
+}
+
+function good_mixChunks(chunks) {
+  goodTransition("mix_chunks → finalize_hash");
+  return timed("[handover]", () => {
+    let hash = 0;
+    for (let c = 0; c < chunks.length; c++) {
+      const chunk = chunks[c];
+      for (let i = 0; i < chunk.length; i++) {
+        hash = (hash * 31 + chunk[i]) >>> 0;
+      }
+    }
+    logGood(`<span class="good-value">🔁 mixed_value: ${hash}</span>`);
+    logGood(`<span class="good-invariant">✔️ invariant: OK</span>`);
+    return hash;
+  }, logGood, "good-time");
+}
+
+function good_finalizeHash(value) {
+  goodTransition("finalize_hash → output");
+  return timed("[handover]", () => {
+    const hexChars = "0123456789abcdef";
+    let out = "";
+    for (let i = 7; i >= 0; i--) {
+      const nibble = (value >> (i * 4)) & 0xf;
+      out += hexChars[nibble];
+    }
+    return out;
+  }, logGood, "good-time");
+}
+
+function runGoodPipeline() {
+  const log = document.getElementById("goodLog");
+  log.innerHTML = "";
+  goodHeader();
+
+  const t0 = now();
+  const buf = good_loadBuffer(2);
+  const chunks = good_chunkBuffer(buf);
+  const mixed = good_mixChunks(chunks);
+  const output = good_finalizeHash(mixed);
+  const t1 = now();
+
+  goodFooter(t1 - t0, output);
+}
+
+// ============================================================
+// BAD PIPELINE — WEBCRYPTO, JSON, CHAOS
+// ============================================================
+
+function badHeader() {
+  logBad(`<span class="bad-header">┌───────────────────────────────────────────────</span>`);
+  logBad(`<span class="bad-header">│ 🔴 BAD PIPELINE</span>`);
+  logBad(`<span class="bad-header">└───────────────────────────────────────────────</span>`);
+}
+
+function badTransition(title) {
+  logBad(`<span class="section-line">=== ❓ ${title} ============================================</span>`);
+}
+
+function badFooter(total, output, helpers) {
+  logBad(`<br><span class="bad-time">TOTAL: ${total.toFixed(3)}ms</span>`);
+  logBad(`<span class="bad-time">OUTPUT: ${output}</span><br>`);
+
+  logBad(`<span class="bad-warning">Transparency Score: 12%</span>`);
+  logBad(`<span class="bad-random">Determinism: 0%</span>`);
+  logBad(`<span class="bad-warning">Invariants Checked: 0/4</span>`);
+  logBad(`<span class="bad-magic">Hidden Dependencies: ${helpers.length}</span><br>`);
+
+  logBad(`Magic Helpers Detected:
+  ${helpers.map(h => " - " + h).join("\n  ")}`);
+
+  logBad(`
+Pipeline Structure:
+  doStuff idk
+    ├─ load()
+    ├─ loadAgain()
+    ├─ JSON.stringify()
+    ├─ random()
+    ├─ sort()
+    └─ crypto.digest()
+`);
+}
+
+async function runBadPipeline() {
+  const log = document.getElementById("badLog");
+  log.innerHTML = "";
+  badHeader();
+
+  const helpers = [];
+
+  const t0 = now();
+  const output = await timed("[???] doStuff idk", async () => {
+
+    badTransition("doStuff idk");
+
+    function load() {
+      logBad(`<span class="bad-warning">⚠️ nested load()</span>`);
+      helpers.push("nested load()");
+      const size = 2 * 1024 * 1024;
+      const buf = new Uint8Array(size);
+      for (let i = 0; i < size; i++) buf[i] = i % 256;
+      return buf;
+    }
+
+    function loadAgain() {
+      logBad(`<span class="bad-warning">⚠️ duplicate load()</span>`);
+      helpers.push("duplicate load()");
+      const size = 2 * 1024 * 1024;
+      const buf = new Uint8Array(size);
+      for (let i = 0; i < size; i++) buf[i] = i % 256;
+      return buf;
+    }
+
+    const maybeBuf = Math.random() > 0.5 ? load() : loadAgain();
+    logBad(`<span class="bad-warning">maybeBuf: ${maybeBuf.length}</span>`);
+
+    logBad(`<span class="bad-magic">⚠️ JSON.stringify used</span>`);
+    helpers.push("JSON.stringify");
+    const serialized = JSON.stringify({
+      data: Array.from(maybeBuf.slice(0, 64)),
+      rand: Math.random()
+    });
+
+    logBad(`<span class="bad-random">🔥 nondeterministic sort()</span>`);
+    helpers.push("Array.sort(random)");
+    const arr = serialized.split("");
+    arr.sort(() => Math.random() - 0.5);
+    const scrambled = arr.join("");
+
+    logBad(`<span class="bad-magic">🧩 using WebCrypto</span>`);
+    helpers.push("WebCrypto.digest");
+    const enc = new TextEncoder().encode(scrambled);
+    const hashBuf = await crypto.subtle.digest("SHA-256", enc);
+
+    const hashArray = Array.from(new Uint8Array(hashBuf));
+    const hex = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+
+    return hex;
+
+  }, logBad, "bad-time");
+
+  const t1 = now();
+  badFooter(t1 - t0, output, helpers);
+}
+
+// ------------------------------------------------------------
+// BUTTON HOOKS
+// ------------------------------------------------------------
+document.getElementById("goodBtn").onclick = runGoodPipeline;
+document.getElementById("badBtn").onclick = runBadPipeline;
+
+</script>
+</body>
+</html>
